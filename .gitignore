@@ -1,0 +1,21 @@
+# Local secrets and configuration
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+wg*.conf
+secrets/
+
+# Local state and evidence requiring review
+*.log
+*.tfstate
+*.tfstate.*
+.terraform/
+backups/
+.DS_Store
+__pycache__/
