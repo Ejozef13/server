@@ -1,39 +1,34 @@
-# Hardware and resource planning
+# Hardware and measured resource budget
 
-The inventory in the README is owner supplied, not independently measured.
-Disk model, serial, filesystem, contents, and Proxmox usage must be inspected
-before choosing a passthrough device. Do not identify a disk only by `/dev/sdX`:
-those names can change across boots.
+| Hardware | Inventory |
+| --- | --- |
+| CPU | Intel Core i7-10700F, no integrated GPU |
+| Motherboard | ASRock B460M |
+| RAM | 16 GB installed; host reports approximately 15 GiB |
+| SSD | Neo Forza 240 GB, approximately 223.6 GiB |
+| HDD | Western Digital 1 TB, approximately 931.5 GiB |
 
-## Provisional memory budget
+| Guest | vCPUs | Fixed RAM | Virtual boot disk |
+| --- | --- | --- | --- |
+| 100 truenas | 2, CPU host | 8 GiB | 32 GiB |
+| 101 docker | 2, CPU host | 2 GiB | 32 GiB |
+| 102 wireguard | 1, CPU host | 1 GiB | 8 GiB |
 
-| Component | Initial budget | Conditions |
-| --- | --- | --- |
-| Proxmox and overhead | 4 GiB reserved | Measure actual use; reduce guests if needed |
-| TrueNAS | 8 GiB | Verify current release requirements before creation |
-| Debian Docker VM | 2 GiB | Direct-play media first; limited concurrent services |
-| WireGuard VM | 512 MiB | Minimal Debian guest; validate selected release requirements |
-| Unassigned margin | 1.5 GiB | Not a guarantee against workload spikes |
+All guests use q35, OVMF UEFI, VirtIO SCSI single, and a unique VirtIO NIC on the
+existing vmbr0. Ballooning is disabled. Firmware pre-enrolled keys were intended
+to remain disabled; no measured-boot or Secure Boot claim is made.
 
-This is a planning ceiling, not approval to launch all guests. Start only with
-TrueNAS after disk review. Guest and hypervisor overhead must fit physical memory;
-do not rely on ballooning to reclaim TrueNAS memory. CPU proposals are 2 vCPUs for
-TrueNAS, 2 for Docker, and 1 for WireGuard, subject to host inspection.
+The SSD hosts Proxmox root, EFI, swap, and its local-lvm thin pool. Thin-pool free
+space is actual allocated usage, not a reservation for every guest's full virtual
+disk size. Monitor both the thin pool and root filesystem as images and logs grow.
 
-Do not allocate virtual disks until free SSD space and existing Proxmox storage
-are known. The 1 TB HDD is a candidate, not an available blank disk.
+During the two-VM check the host reported 3.8 GiB available RAM and zero swap use.
+The third VM adds 1 GiB plus overhead; post-deployment load capacity has not been
+benchmarked. The Docker services are limited to 1 GiB/1.5 CPUs (Jellyfin) and
+384 MiB/0.5 CPUs (Navidrome), leaving limited guest headroom.
 
-## Storage tradeoffs
-
-TrueNAS in a VM adds dependencies on the hypervisor and its device presentation.
-Whole-controller passthrough can give direct disk visibility but requires suitable
-IOMMU grouping and must never take the host boot controller away from Proxmox.
-Whole-disk mapping has different monitoring and failure-handling limitations;
-evaluate it only after inventory. Avoid building a plan around nested ZFS pools
-on virtual disks without understanding their failure and caching behavior.
-
-A single HDD ZFS pool can provide checksums and snapshots but cannot repair all
-corruption without a redundant copy, and it does not survive disk loss. A mirror
-requires another drive, which is not currently available. Deduplication is out of
-scope on this memory budget. An independent backup destination is still missing;
-do not treat the HDD as the only copy of irreplaceable data.
+The data HDD is mapped as a whole block device using its stable by-id path, not
+controller passthrough. TrueNAS sees a virtual SCSI device; physical SMART and
+thermal visibility are limited (no disk temperature was shown in its dashboard).
+The single-disk ZFS pool has checksums but no redundant device for repair or disk
+failure survival. No additional drives are assumed available.

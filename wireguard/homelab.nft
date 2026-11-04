@@ -1,0 +1,17 @@
+# Dedicated VPN VM only. Reviewed example; inspect existing rules before loading.
+table inet homelab_vpn {
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+        ct state invalid drop
+        iifname "ens18" oifname "wg0" ip daddr { 10.77.77.2, 10.77.77.3 } ct state established,related counter accept
+        iifname "wg0" oifname "ens18" ip saddr { 10.77.77.2, 10.77.77.3 } ip daddr 192.168.1.33 tcp dport 8006 counter accept
+        iifname "wg0" oifname "ens18" ip saddr { 10.77.77.2, 10.77.77.3 } ip daddr 192.168.1.34 tcp dport { 443, 445 } counter accept
+        iifname "wg0" oifname "ens18" ip saddr { 10.77.77.2, 10.77.77.3 } ip daddr 192.168.1.85 tcp dport { 22, 8096, 4533 } counter accept
+    }
+}
+table ip homelab_vpn_nat {
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        oifname "ens18" ip saddr { 10.77.77.2, 10.77.77.3 } ip daddr { 192.168.1.33, 192.168.1.34, 192.168.1.85 } counter masquerade
+    }
+}

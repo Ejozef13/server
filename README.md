@@ -1,96 +1,130 @@
 # Self-Hosted Homelab
 
-A resource-conscious homelab for learning virtualization, Linux administration,
-container orchestration, network security, and infrastructure automation. This
-project is also a portfolio of reproducible decisions and verified results.
+**Three VMs. One 16 GB server. Storage, streaming, and a locally tested VPN.**
 
-## Status
+I'm a computer science student at George Mason University, and I built this lab to
+understand what happens behind the services I use: Linux, virtual machines,
+storage, containers, and networking. I wanted something useful at home and a
+project I could explain in an engineering interview—not just a list of installed apps.
 
-**Phase 0: repository foundation.** Proxmox installation and dashboard access
-are reported complete by the owner; this cloud session has not inspected the host.
-No VMs, containers, shares, or VPN connections are claimed as deployed.
+The biggest constraint was simple: this runs on my family's network. The router
+stays the only DHCP server and default gateway. Every networking change needed a
+clear purpose, a small scope, and a way to undo it.
 
-| Completed | In progress | Planned |
+## What I built
+
+| Component | Implementation | Verified result |
 | --- | --- | --- |
-| Initial project documentation | Hardware and storage verification | TrueNAS, Debian Docker host, WireGuard |
-| Owner-reported Proxmox installation | Resource planning | Backups, automation, monitoring |
+| Hypervisor | Proxmox VE 9.2.25 | Updated host, booted new kernel, active storage, no failed units |
+| Storage | TrueNAS Community Edition 25.10.7 | Imported existing single-disk ZFS pool; SMB file access |
+| Applications | Debian 13, Docker 26.1.5, Compose 2.26.1 | Jellyfin and Navidrome login and startup after VM reboot |
+| VPN | Dedicated Debian VM, WireGuard, nftables | Separate iPhone and Windows peers; local encrypted access and reboot persistence |
+
+**Current scope: local VPN connectivity.** I tested the tunnel on home Wi-Fi and
+verified traffic used WireGuard rather than bypassing it over the LAN. Expanding
+to access from outside home is a later milestone. Media playback, restore testing,
+and full-host cold-start behavior are also future validation work.
 
 ## Architecture
 
-Solid lines show the reported existing LAN. Dashed lines show planned connections.
-VPN traffic will require a separately reviewed forwarding and access policy.
-
 ```mermaid
 flowchart TB
-    clients[Trusted household clients] --- router[NETGEAR RAXE500 router\n192.168.1.1\nOnly LAN DHCP server]
-    router --- pve[Proxmox host pve\n192.168.1.33\nOwner reports installed]
-    pve -. hosts .-> nas[Planned TrueNAS VM\nReservation 192.168.1.34]
-    pve -. hosts .-> apps[Planned Debian Docker VM\nJellyfin and Navidrome]
-    pve -. hosts .-> vpn[Planned WireGuard VM]
-    apps -. proposed NFS media access .-> nas
-    remote[Remote VPN clients] -. encrypted tunnel; ingress pending review .-> vpn
-    vpn -. approved destinations only .-> nas
-    vpn -. approved destinations only .-> apps
-    vpn -. approved administration .-> pve
+    clients[Desktop file managers] -->|Authenticated SMB| nas
+    router[Home router: only DHCP server and gateway] --- pve
+    subgraph pve[Proxmox host: 16 GB physical RAM]
+        nas[VM 100: TrueNAS
+8 GiB RAM / 2 vCPUs
+32 GiB boot disk + physical HDD]
+        apps[VM 101: Debian Docker
+2 GiB RAM / 2 vCPUs
+Jellyfin + Navidrome]
+        vpn[VM 102: Debian WireGuard
+1 GiB RAM / 1 vCPU
+nftables restricted forwarding]
+    end
+    apps -->|Read-only SMB media mount| nas
+    phone[iPhone: local VPN test] -->|WireGuard| vpn
+    laptop[Windows laptop: local VPN test] -->|WireGuard| vpn
+    vpn -->|Approved TCP ports only| apps
+    vpn -->|Approved TCP ports only| nas
+    vpn -->|Approved admin port| admin[Proxmox web administration]
+    remote[Future outside-home clients] -. future expansion .-> router
 ```
 
-This is a logical diagram, not a deployed bridge or firewall configuration.
-See [architecture](docs/architecture.md) and [network safety](docs/security.md).
+[Network details](docs/architecture.md) · [Hardware and budget](architecture/hardware.md)
 
-## Hardware
+## Hardware and limits
 
-| Component | Reported specification |
-| --- | --- |
-| CPU | Intel Core i7-10700F |
-| Memory | 16 GB total |
-| Motherboard | ASRock B460M |
-| Boot SSD | Neo Forza 240 GB |
-| Additional HDD | Western Digital 1 TB; ownership and contents unverified |
-| Hypervisor | Proxmox VE 9.2, as reported; verify on host |
+- Intel Core i7-10700F, ASRock B460M, 16 GB installed RAM (about 15 GiB reported).
+- Neo Forza 240 GB SSD: Proxmox and VM boot disks.
+- Western Digital 1 TB HDD: existing `nas` ZFS pool, attached only to TrueNAS.
+- No integrated GPU, so I am prioritizing direct playback instead of assuming
+  hardware transcoding is available.
+- One data disk means **no disk-failure redundancy**. Snapshots are not independent backups.
 
-See [hardware and resource budget](architecture/hardware.md). The CPU has no
-integrated graphics; hardware media transcoding must not be assumed available.
+## Storage organization
 
-## Technology stack
+```text
+nas/
+├── photos/
+├── media/
+│   ├── music/
+│   └── videos/
+│       ├── movies/
+│       ├── shows/
+│       ├── concerts/
+│       └── myvideos/
+└── projects/
+```
 
-Existing, owner-reported: Proxmox VE. Planned: TrueNAS, Debian Linux, Docker,
-Docker Compose, WireGuard, Bash, and Git. Ansible and OpenTofu/Terraform will be
-evaluated after manual deployments work. Monitoring is a later milestone.
+The three top-level sections are SMB datasets/shares. The media subfolders are
+ordinary directories. Jellyfin has Movies, Shows, Concerts, and personal-video
+libraries. Navidrome reads music separately. Desktop SMB access can write files;
+the application VM mounts media read-only and keeps databases on its SSD.
 
-## Roadmap
+## How I built it
 
-1. **Foundation:** document inventory, architecture, safety rules, and evidence.
-2. **TrueNAS:** inspect disks, approve storage ownership and VM budget, deploy,
-   create shares, and verify access. No disk changes before explicit approval.
-3. **Docker:** deploy Debian, install Docker and Compose, mount storage, deploy
-   Jellyfin and Navidrome, and validate persistence and restart behavior.
-4. **WireGuard:** check CGNAT and router capabilities, review ingress and routing,
-   approve any port forwarding, and verify remote access and household stability.
-5. **Automation:** start with reviewed Bash tasks, then evaluate Ansible and IaC.
-6. **Monitoring:** add lightweight monitoring, alerts, and tested recovery.
-7. **Portfolio:** add real screenshots, measured outcomes, lessons, and accurate
-   resume bullets after each verified milestone.
+1. Inspected disks, memory, existing pools, and Proxmox storage before touching data.
+2. Fixed subscription-only package sources, updated Proxmox, and verified a reboot.
+3. Verified installer checksums, created TrueNAS, installed on a virtual boot disk,
+   and only then attached the existing HDD and imported its pool.
+4. Set up a dedicated SMB user and organized the three storage sections.
+5. Installed minimal Debian, Docker, and Compose; verified `hello-world`.
+6. Mounted NAS media using protected credentials, read-only SMB, and systemd automount.
+7. Deployed Jellyfin and Navidrome with persistent volumes, CPU/memory limits,
+   bounded logs, and no host networking.
+8. Diagnosed a boot race and made the media stack depend on its actual NAS mount.
+9. Built a separate WireGuard VM with per-device keys and a restrictive forwarding
+   allowlist; tested handshakes, tunnel traffic, NAT counters, and service restart.
 
-Plex and Portainer are optional. AM remains on a separate gaming desktop; April
-remains a separate Raspberry Pi project. Neither is allocated this host's memory.
+I built this step by step with AI-assisted guidance, using my actual command output
+and screenshots to decide what to do next. The parts that taught me the most were
+the failures: [build journal](docs/build-journal.md) and [troubleshooting](docs/troubleshooting.md).
 
-## Working on this project
+## Configuration and guides
 
-Start with [getting started](docs/getting-started.md). Work one verified milestone
-at a time. Use this task's existing checkout; do not create a Git worktree unless
-explicitly requested. This phase has no application dependencies or running
-services. No Docker deployment or cloud access to the household LAN is required.
+- [Proxmox host and VM configuration](proxmox/README.md)
+- [TrueNAS storage and SMB setup](truenas/setup.md)
+- [Docker Compose and startup configuration](docker/README.md)
+- [WireGuard configuration, firewall, and revocation](wireguard/README.md)
+- [Validation evidence and boundaries](docs/validation.md)
+- [Security rules](docs/security.md)
+- [Lessons learned](docs/lessons-learned.md)
+- [Portfolio and resume wording](docs/portfolio.md)
+- [Screenshot capture list](screenshots/README.md)
 
-## Security and evidence
+Configuration examples are sanitized references, not unattended provisioning scripts.
+Never copy example keys or credentials into a live environment.
 
-The router remains the sole household DHCP server. Administrative interfaces stay
-private. Read the [security guidelines](docs/security.md) before infrastructure
-work. Never commit credentials, private keys, live environment files, or unredacted
-diagnostic output. Snapshots are not independent backups.
+## Next milestones
 
-Current skills demonstrated by these artifacts: architecture documentation,
-resource planning, Git workflows, and explicit network safety constraints.
-Deployment and recovery skills will be claimed only after testing.
+- Add media and verify scanning, direct playback, and resource use.
+- Expand the locally tested VPN to outside-home access and verify over cellular.
+- Pin container images to tested digests and establish an update workflow.
+- Test recovery from independent backups and document the results.
+- Test NAS-unavailable recovery and full-host startup ordering.
+- Add small, reviewed Bash automation before considering Ansible or OpenTofu.
+- Add lightweight monitoring once the core workflows are validated.
 
-Screenshots and operational metrics will be added when captured from actual
-deployments. See [lessons and decisions](docs/lessons-learned.md).
+AM (on a separate desktop) and April (on a Raspberry Pi) are separate projects;
+future VPN integration is planned, not implemented here.

@@ -1,0 +1,15 @@
+# SANITIZED EXAMPLE ONLY. One interface; private key belongs only to this server.
+[Interface]
+Address = 10.77.77.1/24
+ListenPort = 51820
+PrivateKey = REPLACE_WITH_SERVER_PRIVATE_KEY
+
+[Peer]
+# iPhone
+PublicKey = REPLACE_WITH_IPHONE_PUBLIC_KEY
+AllowedIPs = 10.77.77.2/32
+
+[Peer]
+# Windows laptop
+PublicKey = REPLACE_WITH_WINDOWS_PUBLIC_KEY
+AllowedIPs = 10.77.77.3/32

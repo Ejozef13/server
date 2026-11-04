@@ -1,0 +1,21 @@
+[Unit]
+Description=Jellyfin and Navidrome Compose stack
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+RequiresMountsFor=/mnt/nas-media
+BindsTo=mnt-nas\x2dmedia.mount
+After=mnt-nas\x2dmedia.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/home/enrique/homelab
+ExecStartPre=/usr/bin/findmnt -rn -t cifs -M /mnt/nas-media
+ExecStart=/usr/bin/docker compose up -d
+ExecStop=/usr/bin/docker compose stop
+TimeoutStartSec=180
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target

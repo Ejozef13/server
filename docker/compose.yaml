@@ -1,0 +1,50 @@
+# Reconstructed from the locally tested configuration; latest tags are mutable.
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    user: "1000:1000"
+    ports:
+      - "192.168.1.85:8096:8096"
+    volumes:
+      - jellyfin_config:/config
+      - jellyfin_cache:/cache
+      - type: bind
+        source: /mnt/nas-media/videos
+        target: /media/videos
+        read_only: true
+        bind:
+          create_host_path: false
+    mem_limit: 1g
+    cpus: 1.5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+  navidrome:
+    image: deluan/navidrome:latest
+    user: "1000:1000"
+    ports:
+      - "192.168.1.85:4533:4533"
+    environment:
+      ND_MUSICFOLDER: /music
+      ND_DATAFOLDER: /data
+    volumes:
+      - navidrome_data:/data
+      - type: bind
+        source: /mnt/nas-media/music
+        target: /music
+        read_only: true
+        bind:
+          create_host_path: false
+    mem_limit: 384m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  jellyfin_config:
+  jellyfin_cache:
+  navidrome_data:

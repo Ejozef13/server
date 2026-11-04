@@ -1,0 +1,8 @@
+[Unit]
+Requires=nftables.service
+After=nftables.service
+BindsTo=nftables.service
+
+[Service]
+ExecStartPost=/usr/sbin/sysctl -w net.ipv4.ip_forward=1
+ExecStopPost=/usr/sbin/sysctl -w net.ipv4.ip_forward=0
