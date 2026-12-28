@@ -11,6 +11,14 @@ The biggest constraint was simple: this runs on my family's network. The router
 stays the only DHCP server and default gateway. Every networking change needed a
 clear purpose, a small scope, and a way to undo it.
 
+## Infrastructure engineering highlights
+
+- **Virtualization:** three isolated VMs with explicit memory/CPU budgets on one 16 GB Proxmox host.
+- **Linux operations:** resolved a DHCP/network-online race using systemd and CIFS mount dependencies; verified guest reboot startup.
+- **Networking and access control:** WireGuard split tunneling, per-device keys, nftables allowlisting and tunnel-path validation with packet counters.
+- **Storage and reliability:** imported an existing ZFS pool, separated writable app state from read-only media mounts, and documented the single-disk recovery limitations.
+- **Observability:** optional [Prometheus + Grafana configuration and validation runbook](monitoring/README.md) for a separate Linux monitoring node (deployment pending).
+
 ## What I built
 
 | Component | Implementation | Verified result |
@@ -124,7 +132,7 @@ Never copy example keys or credentials into a live environment.
 - Test recovery from independent backups and document the results.
 - Test NAS-unavailable recovery and full-host startup ordering.
 - Add small, reviewed Bash automation before considering Ansible or OpenTofu.
-- Add lightweight monitoring once the core workflows are validated.
+- Deploy and validate the [optional Prometheus/Grafana monitoring reference](monitoring/README.md); add restricted Node Exporter targets and record real evidence.
 
 AM (on a separate desktop) and April (on a Raspberry Pi) are separate projects;
 future VPN integration is planned, not implemented here.
